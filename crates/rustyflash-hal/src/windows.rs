@@ -403,14 +403,15 @@ impl BlockDeviceWriter for WindowsWriter {
         }
 
         // Pad final chunk to sector multiple for `FILE_FLAG_NO_BUFFERING`.
-        let aligned_slice: std::borrow::Cow<'_, [u8]> = if data.len().is_multiple_of(self.sector_size) {
-            std::borrow::Cow::Borrowed(data)
-        } else {
-            let padded_len = data.len().div_ceil(self.sector_size) * self.sector_size;
-            let mut padded = vec![0u8; padded_len];
-            padded[..data.len()].copy_from_slice(data);
-            std::borrow::Cow::Owned(padded)
-        };
+        let aligned_slice: std::borrow::Cow<'_, [u8]> =
+            if data.len().is_multiple_of(self.sector_size) {
+                std::borrow::Cow::Borrowed(data)
+            } else {
+                let padded_len = data.len().div_ceil(self.sector_size) * self.sector_size;
+                let mut padded = vec![0u8; padded_len];
+                padded[..data.len()].copy_from_slice(data);
+                std::borrow::Cow::Owned(padded)
+            };
 
         let mut written = 0u32;
         // SAFETY: `handle` is valid and `aligned_slice` is valid for `aligned_slice.len()` bytes.

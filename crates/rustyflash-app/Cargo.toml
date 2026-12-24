@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
-gpui.workspace = true
+gpui = { workspace = true, default-features = false }
 rustyflash-core.workspace = true
 rustyflash-format.workspace = true
 rustyflash-hal.workspace = true
