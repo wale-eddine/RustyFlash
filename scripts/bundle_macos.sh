@@ -2,9 +2,11 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_BIN="${ROOT_DIR}/target/release/rustyflash-app"
+APP_BIN="${APP_BIN:-${ROOT_DIR}/target/release/rustyflash-app}"
 ICON_SRC="${ROOT_DIR}/assets/icon.icns"
 APP_BUNDLE="${ROOT_DIR}/target/release/RustyFlash.app"
+ARCH="${ARCH:-$(uname -m)}"
+DMG_PATH="${ROOT_DIR}/target/release/RustyFlash-macos-${ARCH}.dmg"
 
 if [[ ! -f "${APP_BIN}" ]]; then
   echo "error: release binary not found at ${APP_BIN}" >&2
@@ -58,4 +60,33 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
 EOF
 
 /usr/bin/plutil -lint "${APP_BUNDLE}/Contents/Info.plist"
+
+# Strip extended attributes and sign the app bundle
+xattr -cr "${APP_BUNDLE}"
+if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
+  codesign --force --deep --options runtime --sign "${APPLE_SIGNING_IDENTITY}" "${APP_BUNDLE}"
+else
+  codesign --force --deep --sign - "${APP_BUNDLE}"
+fi
+codesign --verify --deep --strict "${APP_BUNDLE}"
+
+# Stage clean DMG directory with RustyFlash.app and /Applications symlink
+DMG_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rustyflash-dmg.XXXXXX")"
+trap 'rm -rf "${DMG_STAGE}"' EXIT
+
+ditto "${APP_BUNDLE}" "${DMG_STAGE}/RustyFlash.app"
+ln -s /Applications "${DMG_STAGE}/Applications"
+
+# Build compressed read-only disk image and verify integrity
+rm -f "${DMG_PATH}"
+hdiutil create \
+  -volname "RustyFlash" \
+  -srcfolder "${DMG_STAGE}" \
+  -ov \
+  -format UDZO \
+  "${DMG_PATH}"
+
+hdiutil verify "${DMG_PATH}"
+
 echo "Bundled ${APP_BUNDLE} ($(du -sh "${APP_BUNDLE}" | awk '{print $1}'))"
+echo "Packaged ${DMG_PATH} ($(du -sh "${DMG_PATH}" | awk '{print $1}'))"

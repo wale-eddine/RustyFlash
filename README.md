@@ -64,6 +64,16 @@ cargo build --release --workspace
 
 Toggle **Virtual Disk Mode** in the top bar and click **+ Virtual Disk** to test multi-drive fan-out, power drawer options, and live telemetry without touching physical hardware.
 
+#### macOS First Launch (Unsigned Open-Source Build)
+
+Prebuilt macOS `.dmg` releases are ad-hoc signed rather than Apple-notarized. After dragging `RustyFlash.app` into `/Applications`, if macOS Gatekeeper blocks the first launch, either:
+
+- Open **System Settings → Privacy & Security** and click **Open Anyway** next to RustyFlash, **or**
+- Clear the quarantine attribute once from Terminal:
+  ```bash
+  xattr -cr /Applications/RustyFlash.app
+  ```
+
 ### Custom Theme Overrides (`theme.toml`)
 
 RustyFlash defaults to **Obsidian Copper** (dark) and **Alabaster Copper** (light) (see [`DESIGN.md`](DESIGN.md)). You can optionally override any hex color token in `~/.config/rustyflash/theme.toml`:

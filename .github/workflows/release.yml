@@ -64,10 +64,25 @@ jobs:
           Copy-Item target/${{ matrix.target }}/release/rustyflash-app.exe dist/rustyflash-${{ matrix.target }}/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/rustyflash-${{ matrix.target }}/
           Compress-Archive -Path dist/rustyflash-${{ matrix.target }} -DestinationPath dist/rustyflash-${{ matrix.target }}.zip
+      - name: Bundle macOS .app and .dmg
+        if: runner.os == 'macOS'
+        env:
+          APP_BIN: target/${{ matrix.target }}/release/rustyflash-app
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          chmod +x scripts/bundle_macos.sh
+          ./scripts/bundle_macos.sh
+          mkdir -p dist
+          cp target/release/RustyFlash-macos-*.dmg dist/
       - uses: actions/upload-artifact@v4
         with:
           name: rustyflash-${{ matrix.target }}
           path: dist/rustyflash-${{ matrix.target }}.${{ matrix.archive }}
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: rustyflash-dmg-${{ matrix.target }}
+          path: dist/RustyFlash-macos-*.dmg
 
   publish:
     needs: build
@@ -80,7 +95,7 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           cd artifacts
-          sha256sum rustyflash-* > SHA256SUMS
+          sha256sum rustyflash-* RustyFlash-macos-*.dmg > SHA256SUMS
           cat SHA256SUMS
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
