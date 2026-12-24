@@ -403,7 +403,7 @@ impl BlockDeviceWriter for WindowsWriter {
         }
 
         // Pad final chunk to sector multiple for `FILE_FLAG_NO_BUFFERING`.
-        let aligned_slice: std::borrow::Cow<'_, [u8]> = if data.len() % self.sector_size == 0 {
+        let aligned_slice: std::borrow::Cow<'_, [u8]> = if data.len().is_multiple_of(self.sector_size) {
             std::borrow::Cow::Borrowed(data)
         } else {
             let padded_len = data.len().div_ceil(self.sector_size) * self.sector_size;
