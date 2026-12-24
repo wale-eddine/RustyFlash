@@ -41,3 +41,12 @@
   - 64 MiB raw image: **156.9 MiB/s (408 ms)**
   - 4 MiB high-entropy `.img.zst`: **125.0 MiB/s (32 ms)**
 - **Clean-Room & DMCA Audit**: **PASS (0 violations)** — 0 forbidden trademarks in `crates/`, `#![forbid(unsafe_code)]` verified on 5 crates & `#![deny(unsafe_op_in_unsafe_fn)]` on `rustyflash-hal`, 530 crate packages audited with 0 GPL/LGPL/AGPL/SSPL dependencies, 0 binary blobs or third-party artwork.
+
+
+## CI build-script repair (2026-12-24)
+
+- Removed the ineffective `CARGO_CFG_TEST` early return from the app build script.
+- MSVC now embeds the UAC requirement using `/MANIFEST:EMBED` and `/MANIFESTUAC` instead of a separate winresource manifest resource; icon embedding remains enabled. Non-MSVC Windows builds retain the resource manifest.
+- `git diff --check`: PASS.
+- Verification pending: Cargo and rustfmt are unavailable in this session (including the usual user and Homebrew paths). Formatting, Clippy, workspace tests, and Windows link/manifest inspection have not run. This repair is not yet verified by CI.
+- Handoff: run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`; confirm the Windows executable requests administrator privileges and tests link successfully. No commit or push performed.
