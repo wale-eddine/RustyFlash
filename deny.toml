@@ -28,6 +28,8 @@ allow = [
     "CDLA-Permissive-2.0",
     "0BSD",
     "Unlicense",
+    "bzip2-1.0.6",
+    "NCSA",
 ]
 confidence-threshold = 0.8
 

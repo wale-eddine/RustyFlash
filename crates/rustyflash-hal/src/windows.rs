@@ -18,12 +18,21 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 use windows_sys::Win32::System::IO::DeviceIoControl;
 use windows_sys::Win32::System::Ioctl::{
-    BusTypeMmc, BusTypeNvme, BusTypeSata, BusTypeScsi, BusTypeSd, BusTypeUsb, BusTypeVirtual,
     DISK_GEOMETRY_EX, FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX,
-    IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_QUERY_PROPERTY, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
-    PropertyStandardQuery, STORAGE_DEVICE_DESCRIPTOR, STORAGE_PROPERTY_QUERY,
-    StorageDeviceProperty, VOLUME_DISK_EXTENTS,
+    IOCTL_STORAGE_EJECT_MEDIA, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
+    STORAGE_DEVICE_DESCRIPTOR, STORAGE_PROPERTY_QUERY, StorageDeviceProperty, VOLUME_DISK_EXTENTS,
 };
+
+// STORAGE_BUS_TYPE values from Windows SDK (winioctl.h / ntddstor.h)
+const BUS_TYPE_SCSI: u32 = 1;
+const BUS_TYPE_USB: u32 = 7;
+const BUS_TYPE_SATA: u32 = 11;
+const BUS_TYPE_SD: u32 = 12;
+const BUS_TYPE_MMC: u32 = 13;
+const BUS_TYPE_VIRTUAL: u32 = 14;
+const BUS_TYPE_NVME: u32 = 17;
+// CTL_CODE(IOCTL_VOLUME_BASE (0x56), 0, METHOD_BUFFERED, FILE_ANY_ACCESS)
+const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x0056_0000;
 
 /// RAII wrapper around a Win32 `HANDLE` that closes cleanly on drop.
 struct OwnedHandle(HANDLE);
@@ -180,14 +189,12 @@ fn query_storage_descriptor(handle: &OwnedHandle) -> Option<(String, BusType, bo
         .trim()
         .to_string();
 
-    #[allow(non_upper_case_globals)]
-    let bus = match desc.BusType {
-        BusTypeUsb => BusType::Usb,
-        BusTypeSd | BusTypeMmc => BusType::SdCard,
-        BusTypeNvme => BusType::Nvme,
-        BusTypeSata => BusType::Sata,
-        BusTypeScsi => BusType::Sata,
-        BusTypeVirtual => BusType::Virtual,
+    let bus = match desc.BusType as u32 {
+        BUS_TYPE_USB => BusType::Usb,
+        BUS_TYPE_SD | BUS_TYPE_MMC => BusType::SdCard,
+        BUS_TYPE_NVME => BusType::Nvme,
+        BUS_TYPE_SATA | BUS_TYPE_SCSI => BusType::Sata,
+        BUS_TYPE_VIRTUAL => BusType::Virtual,
         _ => BusType::Unknown,
     };
 
