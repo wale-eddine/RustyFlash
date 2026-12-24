@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="assets/icon-512.png" alt="RustyFlash — The Ignited Drive" width="128" height="128" />
+</p>
+
+![RustyFlash 25-second demo](demo_workspace/rustyflash_demo.gif)
+
 # RustyFlash
 
 A fast, native OS image flasher for macOS and Windows built with hardware safety first.
