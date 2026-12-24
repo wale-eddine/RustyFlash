@@ -1,0 +1,13 @@
+/target
+Cargo.lock
+.DS_Store
+*.img
+*.iso
+*.raw
+*.dmg
+*.mp4
+*.gif
+/tests/fixtures/generated/
+/demo_workspace/
+/tmp/
+*.log

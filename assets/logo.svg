@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- Obsidian Squircle Background -->
+    <linearGradient id="bg-grad" x1="256" y1="16" x2="256" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E1E24"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+
+    <!-- Top Rim-Light Bevel -->
+    <linearGradient id="rim-light" x1="256" y1="16" x2="256" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="40%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Brushed Dark Metallic USB Connector Plug -->
+    <linearGradient id="metal-plug" x1="186" y1="120" x2="326" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2A2A32"/>
+      <stop offset="18%" stop-color="#4B4B57"/>
+      <stop offset="46%" stop-color="#353540"/>
+      <stop offset="76%" stop-color="#4A4A56"/>
+      <stop offset="100%" stop-color="#26262E"/>
+    </linearGradient>
+
+    <!-- Connector Top Sheen -->
+    <linearGradient id="plug-top-edge" x1="186" y1="82" x2="326" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
+
+    <!-- Matte Anodized Drive Chassis -->
+    <linearGradient id="chassis-grad" x1="256" y1="166" x2="256" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#26262E"/>
+      <stop offset="55%" stop-color="#1B1B21"/>
+      <stop offset="100%" stop-color="#141418"/>
+    </linearGradient>
+
+    <!-- Chassis Side Chamfer Highlights -->
+    <linearGradient id="chassis-edge" x1="158" y1="166" x2="354" y2="166" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="8%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="92%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+    </linearGradient>
+
+    <!-- Restrained Radial Ember Reflection on Anodized Casing -->
+    <radialGradient id="ember-glow" cx="256" cy="284" r="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.36"/>
+      <stop offset="42%" stop-color="#EA580C" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#EA580C" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Recessed Copper Pulse Channel Outer -->
+    <linearGradient id="led-outer" x1="256" y1="208" x2="256" y2="358" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="32%" stop-color="#F97316"/>
+      <stop offset="68%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+
+    <!-- Bright Ignited Pulse Core -->
+    <linearGradient id="led-core" x1="256" y1="216" x2="256" y2="350" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="42%" stop-color="#FFB067"/>
+      <stop offset="50%" stop-color="#FFE0BF"/>
+      <stop offset="58%" stop-color="#FFB067"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+
+    <!-- Subtle Soft Drop Shadow for Hardware Depth -->
+    <filter id="drive-shadow" x="120" y="68" width="272" height="396" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+
+    <!-- Restrained Pulse Bloom -->
+    <filter id="led-bloom" x="200" y="186" width="112" height="196" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Obsidian Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg-grad)"/>
+  <rect x="16.5" y="16.5" width="479" height="479" rx="111.5" stroke="#262630" stroke-width="1"/>
+  <rect x="17" y="17" width="478" height="478" rx="111" stroke="url(#rim-light)" stroke-width="1.5"/>
+
+  <!-- Machined USB Flash Drive Assembly -->
+  <g filter="url(#drive-shadow)">
+    <!-- Brushed Dark Metallic Connector Plug -->
+    <path d="M196 82 H316 C321.523 82 326 86.477 326 92 V170 H186 V92 C186 86.477 190.477 82 196 82 Z"
+          fill="url(#metal-plug)" stroke="#3D3D48" stroke-width="1.5"/>
+    <!-- Connector Top Highlight -->
+    <line x1="194" y1="83.5" x2="318" y2="83.5" stroke="url(#plug-top-edge)" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Two Recessed Rectangular USB Port Cutouts -->
+    <rect x="208" y="108" width="32" height="24" rx="4" fill="#09090B" stroke="#1E1E24" stroke-width="1.5"/>
+    <line x1="211" y1="133" x2="237" y2="133" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1"/>
+
+    <rect x="272" y="108" width="32" height="24" rx="4" fill="#09090B" stroke="#1E1E24" stroke-width="1.5"/>
+    <line x1="275" y1="133" x2="301" y2="133" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1"/>
+
+    <!-- Collar Seam Shadow -->
+    <rect x="186" y="158" width="140" height="8" fill="#09090B" fill-opacity="0.45"/>
+
+    <!-- Chamfered Matte Anodized Chassis -->
+    <path d="M174 166 H338 C346.837 166 354 173.163 354 182 V400 C354 417.673 339.673 432 322 432 H190 C172.327 432 158 417.673 158 400 V182 C158 173.163 165.163 166 174 166 Z"
+          fill="url(#chassis-grad)"/>
+
+    <!-- Inner Chamfer Bevel Frame -->
+    <path d="M174 166.75 H338 C346.422 166.75 353.25 173.578 353.25 182 V400 C353.25 417.259 339.259 431.25 322 431.25 H190 C172.741 431.25 158.75 417.259 158.75 400 V182 C158.75 173.578 165.578 166.75 174 166.75 Z"
+          stroke="url(#chassis-edge)" stroke-width="1.5"/>
+
+    <!-- Top Shoulder Rim Light -->
+    <line x1="174" y1="167.5" x2="338" y2="167.5" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Restrained Copper Ember Reflection on Casing -->
+    <ellipse cx="256" cy="284" rx="88" ry="96" fill="url(#ember-glow)"/>
+
+    <!-- Machined Recessed Oscilloscope Pulse Well -->
+    <path d="M256 210 V262 L278 276 L234 294 L256 308 V358"
+          stroke="#09090B" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M256 210 V262 L278 276 L234 294 L256 308 V358"
+          stroke="#2A2A34" stroke-width="27" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.45"/>
+    <path d="M256 210 V262 L278 276 L234 294 L256 308 V358"
+          stroke="#0A0A0D" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Soft Copper Pulse Bloom -->
+    <path d="M256 212 V262 L278 276 L234 294 L256 308 V356"
+          stroke="#F97316" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.6" filter="url(#led-bloom)"/>
+
+    <!-- Glowing Copper Pulse Channel -->
+    <path d="M256 212 V262 L278 276 L234 294 L256 308 V356"
+          stroke="url(#led-outer)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Bright Ignited Pulse Core -->
+    <path d="M256 218 V262 L278 276 L234 294 L256 308 V350"
+          stroke="url(#led-core)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Horizontal Lanyard Slot near Bottom Edge -->
+    <rect x="220" y="394" width="72" height="14" rx="7" fill="#09090B" stroke="#262630" stroke-width="1.25"/>
+    <line x1="226" y1="409" x2="286" y2="409" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" stroke-linecap="round"/>
+  </g>
+</svg>

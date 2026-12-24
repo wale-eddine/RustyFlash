@@ -1,0 +1,24 @@
+[package]
+name = "rustyflash-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Headless CLI for RustyFlash with JSON output and MCP stdio subcommand"
+
+[[bin]]
+name = "rustyflash"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+rustyflash-core.workspace = true
+rustyflash-format.workspace = true
+rustyflash-hal.workspace = true
+rustyflash-mcp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
