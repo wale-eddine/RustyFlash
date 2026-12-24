@@ -1,0 +1,27 @@
+[package]
+name = "rustyflash-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Built-in rmcp Model Context Protocol server and local IPC bridge for RustyFlash"
+
+[[bin]]
+name = "rustyflash-mcp"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+hex.workspace = true
+rmcp.workspace = true
+rustyflash-core.workspace = true
+rustyflash-format.workspace = true
+rustyflash-hal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            ext: ""
+            archive: tar.gz
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            ext: ".exe"
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux GUI build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libwayland-dev
+      - name: Build release workspace
+        run: cargo build --release --workspace --target ${{ matrix.target }}
+      - name: Package binaries (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist/rustyflash-${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/rustyflash dist/rustyflash-${{ matrix.target }}/
+          cp target/${{ matrix.target }}/release/rustyflash-mcp dist/rustyflash-${{ matrix.target }}/
+          cp target/${{ matrix.target }}/release/rustyflash-app dist/rustyflash-${{ matrix.target }}/
+          cp LICENSE-MIT LICENSE-APACHE NOTICE dist/rustyflash-${{ matrix.target }}/
+          tar -czf dist/rustyflash-${{ matrix.target }}.tar.gz -C dist rustyflash-${{ matrix.target }}
+      - name: Package binaries (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/rustyflash-${{ matrix.target }}
+          Copy-Item target/${{ matrix.target }}/release/rustyflash.exe dist/rustyflash-${{ matrix.target }}/
+          Copy-Item target/${{ matrix.target }}/release/rustyflash-mcp.exe dist/rustyflash-${{ matrix.target }}/
+          Copy-Item target/${{ matrix.target }}/release/rustyflash-app.exe dist/rustyflash-${{ matrix.target }}/
+          Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/rustyflash-${{ matrix.target }}/
+          Compress-Archive -Path dist/rustyflash-${{ matrix.target }} -DestinationPath dist/rustyflash-${{ matrix.target }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustyflash-${{ matrix.target }}
+          path: dist/rustyflash-${{ matrix.target }}.${{ matrix.archive }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        run: |
+          cd artifacts
+          sha256sum rustyflash-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

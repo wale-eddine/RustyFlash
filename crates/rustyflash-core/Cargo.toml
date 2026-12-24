@@ -1,0 +1,18 @@
+[package]
+name = "rustyflash-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core streaming flash pipeline, drive safety evaluator, multi-drive fan-out scheduler, and verification engine"
+
+[dependencies]
+blake3.workspace = true
+hex.workspace = true
+rustyflash-format.workspace = true
+rustyflash-hal.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

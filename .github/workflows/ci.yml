@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Format, Clippy, Test & Clean-Room Audit (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Generate deterministic synthetic fixtures
+        run: |
+          chmod +x scripts/build_fixtures.sh scripts/test_virtual_flash.sh scripts/test_qemu_boot.sh scripts/cleanroom_audit.sh
+          ./scripts/build_fixtures.sh
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run workspace test suite (virtual block devices only)
+        run: cargo test --workspace
+      - name: Run virtual flash CLI parity check
+        run: ./scripts/test_virtual_flash.sh
+      - name: Run structural boot verification
+        run: ./scripts/test_qemu_boot.sh
+      - name: Run DMCA clean-room firewall audit
+        run: ./scripts/cleanroom_audit.sh
+
+  windows-release:
+    name: Windows Physical HAL, UAC Build & Release Artifacts
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Clippy on Windows targets (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run workspace test suite (virtual block devices only)
+        run: cargo test --workspace
+      - name: Build Windows release binaries (with embedded icon & UAC manifest)
+        run: cargo build --release -p rustyflash-app -p rustyflash-cli -p rustyflash-mcp
+      - name: Upload Windows x64 release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustyflash-windows-x64
+          path: |
+            target/release/rustyflash-app.exe
+            target/release/rustyflash.exe
+            target/release/rustyflash-mcp.exe
+          if-no-files-found: error
+
+  license-deny:
+    name: cargo-deny License & Advisory Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses

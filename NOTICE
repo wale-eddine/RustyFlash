@@ -1,0 +1,9 @@
+RustyFlash
+Copyright (c) 2026 RustyFlash Contributors
+
+This product is dual-licensed under the MIT License (LICENSE-MIT) and the
+Apache License, Version 2.0 (LICENSE-APACHE).
+
+RustyFlash is an independent, clean-room Rust + GPUI OS image flasher.
+It contains zero third-party vendor source code, zero proprietary binary blobs,
+zero GPL/LGPL/AGPL dependencies, and zero third-party trademarks or artwork.

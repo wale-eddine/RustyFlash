@@ -1,0 +1,20 @@
+[package]
+name = "rustyflash-format"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Clean-room streaming image decoders, partition/ISO inspectors, Windows 11 unattend generator, and Linux persistence layout"
+
+[dependencies]
+bzip2.workspace = true
+flate2.workspace = true
+hex.workspace = true
+lzma-rs.workspace = true
+ruzstd.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
