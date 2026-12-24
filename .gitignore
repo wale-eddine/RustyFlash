@@ -11,3 +11,22 @@ Cargo.lock
 /demo_workspace/
 /tmp/
 *.log
+
+# Local workspace & AI notes
+GEMINI.md
+CLAUDE.md
+AGENTS.md
+COPILOT.md
+PROGRESS_LOG.md
+AUDIT.md
+CLEAN_ROOM.md
+ARCHITECTURE.md
+PLAN.md
+TODO.md
+NOTES.md
+HANDOFF.md
+.gemini/
+.claude/
+.cursor/
+.cursorrules
+.windsurfrules
