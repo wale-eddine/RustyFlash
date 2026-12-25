@@ -7,6 +7,7 @@ Cargo.lock
 *.dmg
 *.mp4
 *.gif
+!assets/*.gif
 /tests/fixtures/generated/
 /demo_workspace/
 /tmp/
