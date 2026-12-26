@@ -141,7 +141,7 @@ impl RustyFlashView {
             }
         }
         self.vm.status_message =
-            "No sample image found — click Select OS image to choose a local .iso or .img.".into();
+            "No bundled sample image found — click Select OS image to load one.".into();
     }
 
     fn handle_key_down(

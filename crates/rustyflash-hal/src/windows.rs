@@ -12,7 +12,7 @@ use windows_sys::Win32::Foundation::{
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_BEGIN, FILE_FLAG_NO_BUFFERING,
-    FILE_FLAG_WRITE_THROUGH, FILE_SHARE_READ,
+    FILE_FLAG_WRITE_THROUGH, FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, FlushFileBuffers, GetLogicalDriveStringsW, OPEN_EXISTING, ReadFile,
     SetFilePointerEx, WriteFile,
 };
@@ -31,9 +31,8 @@ const BUS_TYPE_SD: u32 = 12;
 const BUS_TYPE_MMC: u32 = 13;
 const BUS_TYPE_VIRTUAL: u32 = 14;
 
-// Win32 generic access rights (winnt.h). Unlike FILE_GENERIC_WRITE, GENERIC_WRITE does not
-// set FILE_APPEND_DATA directly, which NtCreateFile rejects with os error 87 under
-// FILE_FLAG_NO_BUFFERING.
+// Win32 generic access rights (winnt.h). Unlike FILE_GENERIC_WRITE, GENERIC_WRITE avoids
+// setting FILE_APPEND_DATA directly, which NtCreateFile rejects under FILE_FLAG_NO_BUFFERING.
 const WIN32_GENERIC_READ: u32 = 0x8000_0000;
 const WIN32_GENERIC_WRITE: u32 = 0x4000_0000;
 
@@ -43,10 +42,10 @@ const WIN32_GENERIC_WRITE: u32 = 0x4000_0000;
 struct AlignedPage([u8; 4096]);
 
 fn pages_as_bytes_mut(pages: &mut [AlignedPage]) -> &mut [u8] {
+    let ptr = pages.as_mut_ptr().cast::<u8>();
+    let len = pages.len() * 4096;
     // SAFETY: `AlignedPage` is a 4096-byte aligned `[u8; 4096]` with no padding.
-    unsafe {
-        std::slice::from_raw_parts_mut(pages.as_mut_ptr().cast::<u8>(), pages.len() * 4096)
-    }
+    unsafe { std::slice::from_raw_parts_mut(ptr, len) }
 }
 const BUS_TYPE_NVME: u32 = 17;
 // CTL_CODE(IOCTL_VOLUME_BASE (0x56), 0, METHOD_BUFFERED, FILE_ANY_ACCESS)
@@ -330,7 +329,8 @@ fn lock_and_dismount_volumes(
         let vol_path = format!(r"\\.\{letter}");
         let handle = OwnedHandle::open(
             &vol_path,
-            WIN32_GENERIC_READ | FILE_SHARE_READ | FILE_SHARE_WRITE,
+            FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
             FILE_ATTRIBUTE_NORMAL,
         )?;
 
@@ -423,8 +423,8 @@ impl BlockDeviceWriter for WindowsWriter {
             return Err(HalError::Io(std::io::Error::last_os_error()));
         }
 
-        // `FILE_FLAG_NO_BUFFERING` requires both a sector-aligned pointer and sector-multiple length.
-        let padded_len = data.len().div_ceil(self.sector_size) * self.sector_size;
+        // `FILE_FLAG_NO_BUFFERING` requires a sector-aligned pointer and sector-multiple length.
+        let padded_len = data.len().next_multiple_of(self.sector_size);
         let pages_needed = padded_len.div_ceil(4096);
         if self.bounce.len() < pages_needed {
             self.bounce.resize(pages_needed, AlignedPage([0u8; 4096]));
@@ -435,29 +435,21 @@ impl BlockDeviceWriter for WindowsWriter {
 
         let mut written = 0usize;
         while written < padded_len {
-            let mut chunk_written = 0u32;
-            let remaining = &raw[written..padded_len];
-            let to_write = u32::try_from(remaining.len()).unwrap_or(u32::MAX);
-            // SAFETY: `handle` is valid and `remaining` is sector-aligned for `to_write` bytes.
-            let ok = unsafe {
-                WriteFile(
-                    self.handle.raw(),
-                    remaining.as_ptr(),
-                    to_write,
-                    &mut chunk_written,
-                    null_mut(),
-                )
-            };
+            let mut n = 0u32;
+            let rem = &raw[written..padded_len];
+            let to_write = u32::try_from(rem.len()).unwrap_or(u32::MAX);
+            let h = self.handle.raw();
+            let ptr = rem.as_ptr();
+            // SAFETY: `h` is valid and `ptr` is 4096-byte aligned for `to_write` bytes.
+            let ok = unsafe { WriteFile(h, ptr, to_write, &mut n, null_mut()) };
             if ok == 0 {
                 return Err(HalError::Io(std::io::Error::last_os_error()));
             }
-            if chunk_written == 0 {
-                return Err(HalError::Io(std::io::Error::new(
-                    std::io::ErrorKind::WriteZero,
-                    "WriteFile wrote 0 bytes to Windows PhysicalDrive",
-                )));
+            if n == 0 {
+                let err = std::io::Error::other("WriteFile wrote 0 bytes");
+                return Err(HalError::Io(err));
             }
-            written += chunk_written as usize;
+            written += n as usize;
         }
         Ok(())
     }
@@ -494,29 +486,23 @@ impl BlockDeviceReader for WindowsReader {
             return Err(HalError::Io(std::io::Error::last_os_error()));
         }
 
-        // `FILE_FLAG_NO_BUFFERING` requires both a sector-aligned pointer and sector-multiple length.
-        let aligned_len = buf.len().div_ceil(self.sector_size) * self.sector_size;
+        // `FILE_FLAG_NO_BUFFERING` requires a sector-aligned pointer and sector-multiple length.
+        let aligned_len = buf.len().next_multiple_of(self.sector_size);
         let pages_needed = aligned_len.div_ceil(4096);
         if self.bounce.len() < pages_needed {
             self.bounce.resize(pages_needed, AlignedPage([0u8; 4096]));
         }
         let raw = pages_as_bytes_mut(&mut self.bounce[..pages_needed]);
         let to_read = u32::try_from(aligned_len).unwrap_or(u32::MAX);
-        let mut bytes_read = 0u32;
-        // SAFETY: `handle` is valid and `raw` is 4096-byte aligned for `to_read` bytes.
-        let ok = unsafe {
-            ReadFile(
-                self.handle.raw(),
-                raw.as_mut_ptr(),
-                to_read,
-                &mut bytes_read,
-                null_mut(),
-            )
-        };
+        let h = self.handle.raw();
+        let ptr = raw.as_mut_ptr();
+        let mut n = 0u32;
+        // SAFETY: `h` is valid and `ptr` is 4096-byte aligned for `to_read` bytes.
+        let ok = unsafe { ReadFile(h, ptr, to_read, &mut n, null_mut()) };
         if ok == 0 {
             return Err(HalError::Io(std::io::Error::last_os_error()));
         }
-        let copied = (bytes_read as usize).min(buf.len());
+        let copied = (n as usize).min(buf.len());
         buf[..copied].copy_from_slice(&raw[..copied]);
         Ok(copied)
     }
@@ -536,7 +522,8 @@ impl BlockDevice for WindowsBlockDevice {
         let locked_volumes = lock_and_dismount_volumes(&self.info.mount_points, &self.info.id)?;
         let handle = OwnedHandle::open(
             &self.info.raw_path,
-            WIN32_GENERIC_READ | FILE_SHARE_READ | FILE_SHARE_WRITE,
+            WIN32_GENERIC_READ | WIN32_GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
             FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH,
         )?;
         Ok(Box::new(WindowsWriter {
@@ -553,15 +540,18 @@ impl BlockDevice for WindowsBlockDevice {
         for attempt in 0..10u32 {
             match OwnedHandle::open(
                 &self.info.raw_path,
+                WIN32_GENERIC_READ,
                 FILE_SHARE_READ | FILE_SHARE_WRITE,
                 FILE_FLAG_NO_BUFFERING,
             ) {
                 Ok(handle) => {
-                    return Ok(Box::new(WindowsReader {
-                        sector_size: (self.info.logical_block_size as usize).max(512),
+                    let sector_size = (self.info.logical_block_size as usize).max(512);
+                    let reader = WindowsReader {
+                        sector_size,
                         handle,
                         bounce: Vec::new(),
-                    }));
+                    };
+                    return Ok(Box::new(reader));
                 }
                 Err(e) => {
                     last_err = Some(e);
@@ -581,6 +571,7 @@ impl BlockDevice for WindowsBlockDevice {
     fn eject(&self) -> Result<(), HalError> {
         let handle = OwnedHandle::open(
             &self.info.raw_path,
+            FILE_GENERIC_READ,
             FILE_SHARE_READ | FILE_SHARE_WRITE,
             FILE_ATTRIBUTE_NORMAL,
         )?;
