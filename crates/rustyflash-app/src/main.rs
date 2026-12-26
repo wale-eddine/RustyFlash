@@ -1,4 +1,15 @@
 #![forbid(unsafe_code)]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[cfg(target_os = "macos")]
+const SELECT_IMAGE_LABEL: &str = "Select OS image (Cmd+O)";
+#[cfg(not(target_os = "macos"))]
+const SELECT_IMAGE_LABEL: &str = "Select OS image (Ctrl+O)";
+
+#[cfg(target_os = "macos")]
+const CHANGE_IMAGE_LABEL: &str = "Click to change image (Cmd+O)";
+#[cfg(not(target_os = "macos"))]
+const CHANGE_IMAGE_LABEL: &str = "Click to change image (Ctrl+O)";
 
 mod model;
 mod theme;
@@ -130,7 +141,7 @@ impl RustyFlashView {
             }
         }
         self.vm.status_message =
-            "Run ./scripts/build_fixtures.sh to generate synthetic golden_boot.img.zst".into();
+            "No sample image found — click Select OS image to choose a local .iso or .img.".into();
     }
 
     fn handle_key_down(
@@ -546,7 +557,7 @@ impl Render for RustyFlashView {
                                         div()
                                             .text_xs()
                                             .text_color(rgb(p.text_secondary))
-                                            .child("Click to change image (Cmd+O)"),
+                                            .child(CHANGE_IMAGE_LABEL),
                                     )
                             } else {
                                 div()
@@ -575,7 +586,7 @@ impl Render for RustyFlashView {
                                             .text_sm()
                                             .font_weight(gpui::FontWeight::MEDIUM)
                                             .text_color(rgb(p.text_primary))
-                                            .child("Select OS image (Cmd+O)"),
+                                            .child(SELECT_IMAGE_LABEL),
                                     )
                                     .child(
                                         div()
