@@ -37,6 +37,7 @@ const WIN32_GENERIC_READ: u32 = 0x8000_0000;
 const WIN32_GENERIC_WRITE: u32 = 0x4000_0000;
 
 /// 4096-byte aligned page for Win32 `FILE_FLAG_NO_BUFFERING` raw disk I/O.
+#[allow(dead_code)]
 #[repr(align(4096))]
 #[derive(Clone, Copy)]
 struct AlignedPage([u8; 4096]);
