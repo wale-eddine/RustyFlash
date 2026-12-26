@@ -2,7 +2,7 @@
   <img src="assets/icon-512.png" alt="RustyFlash — The Ignited Drive" width="128" height="128" />
 </p>
 
-![RustyFlash 25-second demo](assets/rustyflash-demo.gif)
+![RustyFlash demo](assets/rustyflash-demo.gif)
 
 # RustyFlash
 
@@ -12,8 +12,9 @@ A fast, native OS image flasher for macOS and Windows built with hardware safety
 
 Get the latest installer from the **[Releases](https://github.com/wale-eddine/RustyFlash/releases/latest)** page:
 
-- **macOS (Apple Silicon):** Download `RustyFlash-macos-arm64.dmg`, open it, and drag **RustyFlash** into **Applications**.
-- **Windows (x64):** Download `rustyflash-app.exe` and launch it directly.
+- **macOS (Apple Silicon & Intel, macOS 13+):** Download `RustyFlash-macos-universal.dmg`, open it, and drag **RustyFlash** into **Applications**.
+  - *First launch:* Because this release is not yet Apple-notarized, right-click **RustyFlash** and choose **Open** (or allow it in **System Settings → Privacy & Security → Open Anyway**).
+- **Windows (x64 — Beta):** Download `RustyFlash-windows-x64.exe` and launch it directly.
 
 ## Features
 
@@ -25,4 +26,4 @@ Get the latest installer from the **[Releases](https://github.com/wale-eddine/Ru
 
 ## License
 
-See the [LICENSE](LICENSE) file for details.
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
