@@ -3,32 +3,40 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BIN="${APP_BIN:-${ROOT_DIR}/target/release/rustyflash-app}"
+APP_BIN_ARM64="${APP_BIN_ARM64:-}"
+APP_BIN_X86_64="${APP_BIN_X86_64:-}"
+APP_VERSION="${APP_VERSION:-0.1.0}"
 ICON_SRC="${ROOT_DIR}/assets/icon.icns"
 DMG_BG_SRC="${ROOT_DIR}/assets/dmg-background.png"
 APP_BUNDLE="${ROOT_DIR}/target/release/RustyFlash.app"
-ARCH="${ARCH:-$(uname -m)}"
-FINAL_DMG="${ROOT_DIR}/target/release/RustyFlash-macos-${ARCH}.dmg"
 VOL_NAME="RustyFlash"
 
-if [[ ! -f "${APP_BIN}" ]]; then
-  echo "error: release binary not found at ${APP_BIN}" >&2
-  echo "run: cargo build --release -p rustyflash-app" >&2
-  exit 1
+if [[ -n "${APP_BIN_ARM64}" && -n "${APP_BIN_X86_64}" ]]; then
+  ARCH="${ARCH:-universal}"
+  [[ -f "${APP_BIN_ARM64}" ]] || { echo "error: arm64 binary not found at ${APP_BIN_ARM64}" >&2; exit 1; }
+  [[ -f "${APP_BIN_X86_64}" ]] || { echo "error: x86_64 binary not found at ${APP_BIN_X86_64}" >&2; exit 1; }
+else
+  ARCH="${ARCH:-$(uname -m)}"
+  [[ -f "${APP_BIN}" ]] || { echo "error: release binary not found at ${APP_BIN}" >&2; exit 1; }
 fi
 
-if [[ ! -f "${ICON_SRC}" ]]; then
-  echo "error: macOS icon not found at ${ICON_SRC}" >&2
-  exit 1
-fi
+[[ -f "${ICON_SRC}" ]] || { echo "error: macOS icon not found at ${ICON_SRC}" >&2; exit 1; }
+
+FINAL_DMG="${ROOT_DIR}/target/release/RustyFlash-macos-${ARCH}.dmg"
 
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
 
-cp "${APP_BIN}" "${APP_BUNDLE}/Contents/MacOS/RustyFlash"
+if [[ -n "${APP_BIN_ARM64}" && -n "${APP_BIN_X86_64}" ]]; then
+  lipo -create "${APP_BIN_ARM64}" "${APP_BIN_X86_64}" -output "${APP_BUNDLE}/Contents/MacOS/RustyFlash"
+  lipo -info "${APP_BUNDLE}/Contents/MacOS/RustyFlash"
+else
+  cp "${APP_BIN}" "${APP_BUNDLE}/Contents/MacOS/RustyFlash"
+fi
 chmod +x "${APP_BUNDLE}/Contents/MacOS/RustyFlash"
 cp "${ICON_SRC}" "${APP_BUNDLE}/Contents/Resources/icon.icns"
 
-cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
+cat > "${APP_BUNDLE}/Contents/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -50,7 +58,7 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
@@ -59,11 +67,10 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" << 'EOF'
     <true/>
 </dict>
 </plist>
-EOF
+PLIST
 
 /usr/bin/plutil -lint "${APP_BUNDLE}/Contents/Info.plist"
 
-# Strip extended attributes and sign the app bundle
 xattr -cr "${APP_BUNDLE}"
 if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
   codesign --force --deep --options runtime --sign "${APPLE_SIGNING_IDENTITY}" "${APP_BUNDLE}"
@@ -72,7 +79,6 @@ else
 fi
 codesign --verify --deep --strict "${APP_BUNDLE}"
 
-# Stage clean DMG directory with RustyFlash.app, /Applications symlink, and hidden background
 DMG_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rustyflash-dmg.XXXXXX")"
 TEMP_DMG="${DMG_STAGE}/RustyFlash-rw.dmg"
 MOUNT_DEV=""
@@ -98,7 +104,6 @@ fi
 rm -f "${FINAL_DMG}"
 
 build_styled_dmg() {
-  # 1. Create a temporary read-write disk image
   hdiutil create \
     -volname "${VOL_NAME}" \
     -srcfolder "${STAGE_ROOT}" \
@@ -107,7 +112,6 @@ build_styled_dmg() {
     -format UDRW \
     "${TEMP_DMG}" || return 1
 
-  # 2. Attach read-write without opening a Finder window yet
   local attach_out
   attach_out="$(hdiutil attach -readwrite -noverify -noautoopen "${TEMP_DMG}")" || return 1
   MOUNT_DEV="$(echo "${attach_out}" | awk 'NR==1 {print $1}')"
@@ -115,14 +119,12 @@ build_styled_dmg() {
   mount_point="$(echo "${attach_out}" | awk -F'\t' '/\/Volumes\// {print $NF; exit}')"
 
   if [[ -z "${MOUNT_DEV}" || -z "${mount_point}" ]]; then
-    echo "warning: failed to parse mounted DMG device/path; falling back to plain UDZO" >&2
     return 1
   fi
 
   local vol_basename
   vol_basename="$(basename "${mount_point}")"
 
-  # 3. Configure Finder icon view, 880x440 bounds, hidden chrome/pathbar/sidebar, 112px icons, and positions
   if ! osascript << APPLESCRIPT
 tell application "Finder"
     tell disk "${vol_basename}"
@@ -154,13 +156,11 @@ tell application "Finder"
 end tell
 APPLESCRIPT
   then
-    echo "warning: Finder AppleScript styling unavailable (headless/CI environment); falling back to plain UDZO" >&2
     hdiutil detach "${MOUNT_DEV}" -quiet 2>/dev/null || hdiutil detach "${MOUNT_DEV}" -force -quiet 2>/dev/null || true
     MOUNT_DEV=""
     return 1
   fi
 
-  # 4. Flush metadata, detach, and compress to UDZO (zlib-level=9)
   sync
   sleep 1
   hdiutil detach "${MOUNT_DEV}" || return 1
@@ -185,7 +185,6 @@ else
     "${FINAL_DMG}"
 fi
 
-# Verify final DMG integrity and app signature
 hdiutil verify "${FINAL_DMG}"
 codesign --verify --deep --strict "${APP_BUNDLE}"
 

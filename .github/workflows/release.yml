@@ -9,27 +9,56 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build-macos-universal:
+    name: Build (macOS Universal arm64 + x86_64)
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Build Apple Silicon (aarch64-apple-darwin)
+        run: cargo build --release --workspace --target aarch64-apple-darwin
+      - name: Build Intel (x86_64-apple-darwin)
+        run: cargo build --release --workspace --target x86_64-apple-darwin
+      - name: Bundle Universal macOS .app and .dmg
+        env:
+          APP_BIN_ARM64: target/aarch64-apple-darwin/release/rustyflash-app
+          APP_BIN_X86_64: target/x86_64-apple-darwin/release/rustyflash-app
+          APP_VERSION: ${{ github.ref_name }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          export APP_VERSION="${APP_VERSION#v}"
+          chmod +x scripts/bundle_macos.sh
+          ./scripts/bundle_macos.sh
+          mkdir -p dist/rustyflash-macos-universal
+          lipo -create target/aarch64-apple-darwin/release/rustyflash target/x86_64-apple-darwin/release/rustyflash -output dist/rustyflash-macos-universal/rustyflash
+          lipo -create target/aarch64-apple-darwin/release/rustyflash-mcp target/x86_64-apple-darwin/release/rustyflash-mcp -output dist/rustyflash-macos-universal/rustyflash-mcp
+          lipo -create target/aarch64-apple-darwin/release/rustyflash-app target/x86_64-apple-darwin/release/rustyflash-app -output dist/rustyflash-macos-universal/rustyflash-app
+          cp LICENSE-MIT LICENSE-APACHE NOTICE dist/rustyflash-macos-universal/
+          tar -czf dist/rustyflash-macos-universal.tar.gz -C dist rustyflash-macos-universal
+          cp target/release/RustyFlash-macos-universal.dmg dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustyflash-macos-universal
+          path: |
+            dist/RustyFlash-macos-universal.dmg
+            dist/rustyflash-macos-universal.tar.gz
+
+  build-other:
     name: Build (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
-            target: aarch64-apple-darwin
-            ext: ""
-            archive: tar.gz
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-            ext: ""
-            archive: tar.gz
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-            ext: ""
             archive: tar.gz
           - os: windows-2022
             target: x86_64-pc-windows-msvc
-            ext: ".exe"
             archive: zip
     runs-on: ${{ matrix.os }}
     steps:
@@ -45,8 +74,8 @@ jobs:
           sudo apt-get install -y libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libwayland-dev
       - name: Build release workspace
         run: cargo build --release --workspace --target ${{ matrix.target }}
-      - name: Package binaries (Unix)
-        if: runner.os != 'Windows'
+      - name: Package binaries (Linux)
+        if: runner.os == 'Linux'
         run: |
           mkdir -p dist/rustyflash-${{ matrix.target }}
           cp target/${{ matrix.target }}/release/rustyflash dist/rustyflash-${{ matrix.target }}/
@@ -62,30 +91,24 @@ jobs:
           Copy-Item target/${{ matrix.target }}/release/rustyflash.exe dist/rustyflash-${{ matrix.target }}/
           Copy-Item target/${{ matrix.target }}/release/rustyflash-mcp.exe dist/rustyflash-${{ matrix.target }}/
           Copy-Item target/${{ matrix.target }}/release/rustyflash-app.exe dist/rustyflash-${{ matrix.target }}/
+          Copy-Item target/${{ matrix.target }}/release/rustyflash-app.exe dist/RustyFlash-windows-x64.exe
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/rustyflash-${{ matrix.target }}/
           Compress-Archive -Path dist/rustyflash-${{ matrix.target }} -DestinationPath dist/rustyflash-${{ matrix.target }}.zip
-      - name: Bundle macOS .app and .dmg
-        if: runner.os == 'macOS'
-        env:
-          APP_BIN: target/${{ matrix.target }}/release/rustyflash-app
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: |
-          chmod +x scripts/bundle_macos.sh
-          ./scripts/bundle_macos.sh
-          mkdir -p dist
-          cp target/release/RustyFlash-macos-*.dmg dist/
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
         with:
           name: rustyflash-${{ matrix.target }}
-          path: dist/rustyflash-${{ matrix.target }}.${{ matrix.archive }}
+          path: dist/rustyflash-${{ matrix.target }}.tar.gz
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'macOS'
+        if: runner.os == 'Windows'
         with:
-          name: rustyflash-dmg-${{ matrix.target }}
-          path: dist/RustyFlash-macos-*.dmg
+          name: rustyflash-${{ matrix.target }}
+          path: |
+            dist/RustyFlash-windows-x64.exe
+            dist/rustyflash-${{ matrix.target }}.zip
 
   publish:
-    needs: build
+    needs: [build-macos-universal, build-other]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -95,10 +118,35 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           cd artifacts
-          sha256sum rustyflash-* RustyFlash-macos-*.dmg > SHA256SUMS
+          sha256sum * > /tmp/SHA256SUMS
+          mv /tmp/SHA256SUMS SHA256SUMS
           cat SHA256SUMS
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: RustyFlash ${{ github.ref_name }}
           files: artifacts/*
-          generate_release_notes: true
+          generate_release_notes: false
+          body: |
+            ## RustyFlash ${{ github.ref_name }}
+
+            A fast, native OS image flasher built with hardware safety first.
+
+            ### Downloads
+
+            - **macOS (Apple Silicon & Intel, macOS 13+):** `RustyFlash-macos-universal.dmg`
+              Open the DMG and drag **RustyFlash** into **Applications**.
+              *First launch:* Because this build is not yet Apple-notarized, right-click **RustyFlash** → **Open** (or allow it under **System Settings → Privacy & Security → Open Anyway**).
+            - **Windows (x64 — Beta):** `RustyFlash-windows-x64.exe` *(or `rustyflash-x86_64-pc-windows-msvc.zip` with CLI & MCP binaries)*
+              Prompts for UAC elevation when writing to physical drives. Windows physical hardware support is currently in **Beta**.
+            - **Linux (x64):** `rustyflash-x86_64-unknown-linux-gnu.tar.gz`
+
+            ### Highlights
+
+            - Hardware system-drive lockouts to prevent overwriting internal OS disks
+            - Native privilege elevation (Touch ID / macOS `authopen` and Windows UAC)
+            - Direct streaming decompression for `.iso`, `.img`, `.zst`, `.gz`, `.bz2`, `.xz`, and `.zip`
+            - Automatic post-flash block verification
+            - Windows 11 `autounattend.xml` preview and customization
+
+            Verify any download against `SHA256SUMS`.
